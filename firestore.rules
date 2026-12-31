@@ -209,7 +209,7 @@ service cloud.firestore {
     // --- Collection 2: Public Shared Leaderboard (PII-Free, Admin Can Moderate/Delete) ---
     match /rankings/{rankingId} {
       allow get: if isValidId(rankingId)
-        && isValidDifficulty(existing().difficulty);
+        && (resource == null || isValidDifficulty(existing().difficulty));
       allow list: if isValidDifficulty(existing().difficulty);
 
       allow create: if isVerifiedUser()

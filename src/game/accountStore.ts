@@ -147,19 +147,56 @@ async function ensureUserProfile(fbUser: User): Promise<AuthUser> {
 }
 
 export async function signInWithGoogle(): Promise<{ ok: boolean; user?: AuthUser; error?: string }> {
+  let fbUser: User;
   try {
     const credential = await signInWithPopup(auth, googleProvider);
-    const profile = await ensureUserProfile(credential.user);
-    return { ok: true, user: profile };
+    fbUser = credential.user;
   } catch (err) {
     const code = (err as { code?: string })?.code ?? '';
+    console.error('Google Sign-In error:', code, err);
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       return { ok: false, error: '로그인이 취소되었습니다.' };
     }
     if (code === 'auth/popup-blocked') {
       return { ok: false, error: '브라우저 팝업 차단을 해제하고 다시 시도해 주세요.' };
     }
-    return { ok: false, error: 'Google 로그인 중 문제가 발생했습니다. 다시 시도해 주세요.' };
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return {
+        ok: false,
+        error: `Firebase 승인된 도메인에 '${host}'가 등록되지 않았습니다. (auth/unauthorized-domain)`,
+      };
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        ok: false,
+        error: 'Firebase 콘솔에서 Google 로그인 제공업체를 활성화해 주세요. (auth/operation-not-allowed)',
+      };
+    }
+    if (code === 'auth/network-request-failed') {
+      return { ok: false, error: '네트워크 연결을 확인한 뒤 다시 시도해 주세요. (auth/network-request-failed)' };
+    }
+    const suffix = code ? ` (${code})` : '';
+    return {
+      ok: false,
+      error: `Google 로그인 중 문제가 발생했습니다.${suffix} 다시 시도해 주세요.`,
+    };
+  }
+
+  try {
+    const profile = await ensureUserProfile(fbUser);
+    return { ok: true, user: profile };
+  } catch (err) {
+    console.error('Profile sync fallback after Google Sign-In:', err);
+    return {
+      ok: true,
+      user: {
+        uid: fbUser.uid,
+        username: fbUser.uid,
+        nickname: deriveDefaultNickname(fbUser),
+        email: fbUser.email ?? '',
+      },
+    };
   }
 }
 
