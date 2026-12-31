@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing nickname and authenticated email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Player display nickname shown on the leaderboard.",
+          "minLength": 2,
+          "maxLength": 12
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Private authenticated email address (owner-only read).",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account profile was last updated."
+        }
+      },
+      "required": ["uid", "nickname", "email", "createdAt", "updatedAt"]
+    },
+    "RankingEntry": {
+      "title": "RankingEntry",
+      "description": "Public shared leaderboard best-score record per player and difficulty (PII-free).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Public display nickname shown in the ranking table.",
+          "minLength": 2,
+          "maxLength": 12
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Game difficulty tier.",
+          "enum": ["easy", "normal", "hard", "impossible"]
+        },
+        "score": {
+          "type": "integer",
+          "description": "Player best score for this difficulty (0..10000000)."
+        },
+        "cleared": {
+          "type": "boolean",
+          "description": "Whether the player safely landed on the rock."
+        },
+        "altitude": {
+          "type": "integer",
+          "description": "Remaining altitude in meters (0..523000000)."
+        },
+        "elapsedSeconds": {
+          "type": "number",
+          "description": "Run duration in seconds (0..3600)."
+        },
+        "meteorsSmashed": {
+          "type": "integer",
+          "description": "Meteors smashed during Super Koala mode (0..5000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp when initial ranking record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when ranking record was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "difficulty",
+        "score",
+        "cleared",
+        "altitude",
+        "elapsedSeconds",
+        "meteorsSmashed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameLiveConfig": {
+      "title": "GameLiveConfig",
+      "description": "Live public game operation settings managed by the creator (announcement, maintenance, event multipliers).",
+      "type": "object",
+      "properties": {
+        "announcement": {
+          "type": "string",
+          "description": "Optional live banner message displayed on the title screen.",
+          "maxLength": 120
+        },
+        "announcementEnabled": {
+          "type": "boolean",
+          "description": "Whether the announcement banner is currently visible."
+        },
+        "maintenanceMode": {
+          "type": "boolean",
+          "description": "Whether the game is temporarily locked in maintenance mode for non-admin players."
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "description": "Message shown to players during maintenance mode.",
+          "maxLength": 140
+        },
+        "scoreMultiplier": {
+          "type": "number",
+          "description": "Live event score multiplier (0.5..3.0)."
+        },
+        "speedMultiplier": {
+          "type": "number",
+          "description": "Live event fall speed multiplier (0.7..1.4)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last live config update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator/admin who updated this config.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "announcement",
+        "announcementEnabled",
+        "maintenanceMode",
+        "maintenanceMessage",
+        "scoreMultiplier",
+        "speedMultiplier",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "CreatorSecretConfig": {
+      "title": "CreatorSecretConfig",
+      "description": "Admin-only salted SHA-256 hash of the creator secret code (never plaintext, never public).",
+      "type": "object",
+      "properties": {
+        "salt": {
+          "type": "string",
+          "description": "Random hex salt for SHA-256 digest.",
+          "pattern": "^[a-f0-9]+$",
+          "minLength": 16,
+          "maxLength": 64
+        },
+        "codeHash": {
+          "type": "string",
+          "description": "Hex SHA-256 digest of salt + secret code.",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when secret code was set or rotated."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who updated the secret code.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        }
+      },
+      "required": ["salt", "codeHash", "updatedAt", "updatedBy"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Optional delegated operator access document managed solely by the primary creator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Operator Firebase Auth UID.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "note": {
+          "type": "string",
+          "description": "Short memo describing operator role.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when operator role was granted."
+        }
+      },
+      "required": ["uid", "note", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user profiles holding email and current nickname."
+    },
+    "/rankings/{rankingId}": {
+      "schema": { "$ref": "#/entities/RankingEntry" },
+      "description": "Public PII-free best-score leaderboard entries keyed strictly as {uid}_{difficulty}."
+    },
+    "/game_config/{configId}": {
+      "schema": { "$ref": "#/entities/GameLiveConfig" },
+      "description": "Live public game config at doc id 'live', writable only by verified admins."
+    },
+    "/creator_config/{configId}": {
+      "schema": { "$ref": "#/entities/CreatorSecretConfig" },
+      "description": "Admin-only salted SHA-256 creator secret code hash at doc id 'secret'."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Optional delegated operator grants managed only by the primary creator."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "하늘에서 내려오는 코알라",
+  "description": "하늘에서 머리를 아래로 향한 코알라가 운석과 바나나를 피하고 하트를 모아 바위에 안전하게 착지하는 2D 아케이드 낙하 게임",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

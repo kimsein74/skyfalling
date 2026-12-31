@@ -1,0 +1,325 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryCreator() {
+      return isVerifiedUser()
+        && request.auth.token.email == 's2026058@jb-namsung.ms.kr';
+    }
+
+    function isAdmin() {
+      return isPrimaryCreator()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDifficulty(diff) {
+      return diff in ['easy', 'normal', 'hard', 'impossible'];
+    }
+
+    function isValidNickname(nick) {
+      return nick is string && nick.size() >= 2 && nick.size() <= 12;
+    }
+
+    // --- Validation Blueprints (create & update safe: no existing() or diff() inside) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'nickname', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'nickname', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidNickname(data.nickname)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRankingEntry(data, rankingId) {
+      return data.keys().hasAll([
+          'uid',
+          'nickname',
+          'difficulty',
+          'score',
+          'cleared',
+          'altitude',
+          'elapsedSeconds',
+          'meteorsSmashed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'nickname',
+          'difficulty',
+          'score',
+          'cleared',
+          'altitude',
+          'elapsedSeconds',
+          'meteorsSmashed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && isValidNickname(data.nickname)
+        && isValidDifficulty(data.difficulty)
+        && rankingId == (data.uid + '_' + data.difficulty)
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 10000000
+        && data.cleared is bool
+        && data.altitude is int
+        && data.altitude >= 0
+        && data.altitude <= 523000000
+        && data.elapsedSeconds is number
+        && data.elapsedSeconds >= 0
+        && data.elapsedSeconds <= 3600
+        && data.meteorsSmashed is int
+        && data.meteorsSmashed >= 0
+        && data.meteorsSmashed <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameConfig(data) {
+      return data.keys().hasAll([
+          'announcement',
+          'announcementEnabled',
+          'maintenanceMode',
+          'maintenanceMessage',
+          'scoreMultiplier',
+          'speedMultiplier',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'announcement',
+          'announcementEnabled',
+          'maintenanceMode',
+          'maintenanceMessage',
+          'scoreMultiplier',
+          'speedMultiplier',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.announcement is string
+        && data.announcement.size() <= 120
+        && data.announcementEnabled is bool
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string
+        && data.maintenanceMessage.size() <= 140
+        && data.scoreMultiplier is number
+        && data.scoreMultiplier >= 0.5
+        && data.scoreMultiplier <= 3.0
+        && data.speedMultiplier is number
+        && data.speedMultiplier >= 0.7
+        && data.speedMultiplier <= 1.4
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidCreatorSecret(data) {
+      return data.keys().hasAll(['salt', 'codeHash', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['salt', 'codeHash', 'updatedAt', 'updatedBy'])
+        && data.salt is string
+        && data.salt.size() >= 16
+        && data.salt.size() <= 64
+        && data.salt.matches('^[a-f0-9]+$')
+        && data.codeHash is string
+        && data.codeHash.size() == 64
+        && data.codeHash.matches('^[a-f0-9]{64}$')
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAdminGrant(data, userId) {
+      return data.keys().hasAll(['uid', 'note', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'note', 'createdAt'])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.note is string
+        && data.note.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection 1: Private User Profiles (Owner-Only PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- Collection 2: Public Shared Leaderboard (PII-Free, Admin Can Moderate/Delete) ---
+    match /rankings/{rankingId} {
+      allow get: if isValidId(rankingId)
+        && isValidDifficulty(existing().difficulty);
+      allow list: if isValidDifficulty(existing().difficulty);
+
+      allow create: if isVerifiedUser()
+        && isValidId(rankingId)
+        && isValidRankingEntry(incoming(), rankingId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(rankingId)
+        && isValidRankingEntry(incoming(), rankingId)
+        && isOwner(existing().uid)
+        && incoming().uid == existing().uid
+        && incoming().difficulty == existing().difficulty
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Beat personal best score
+          (incoming().score > existing().score
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nickname',
+              'score',
+              'cleared',
+              'altitude',
+              'elapsedSeconds',
+              'meteorsSmashed',
+              'updatedAt'
+            ]))
+          ||
+          // Action 2: Sync updated nickname without altering run stats
+          (incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(rankingId) && isAdmin();
+    }
+
+    // --- Collection 3: Live Public Game Operation Config (Admin-Writable Only) ---
+    match /game_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'live';
+      allow list: if false;
+
+      allow create: if isValidId(configId)
+        && configId == 'live'
+        && isValidGameConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(configId)
+        && configId == 'live'
+        && isValidGameConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'announcement',
+          'announcementEnabled',
+          'maintenanceMode',
+          'maintenanceMessage',
+          'scoreMultiplier',
+          'speedMultiplier',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // --- Collection 4: Creator Secret Code Hash (Admin-Only Read & Write, Never Public) ---
+    match /creator_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'secret' && isAdmin();
+      allow list: if false;
+
+      allow create: if isValidId(configId)
+        && configId == 'secret'
+        && isValidCreatorSecret(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(configId)
+        && configId == 'secret'
+        && isValidCreatorSecret(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'salt',
+          'codeHash',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // --- Collection 5: Delegated Operator Access (Primary Creator Only Write) ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isPrimaryCreator()
+        && isValidId(userId)
+        && isValidAdminGrant(incoming(), userId)
+        && incoming().createdAt == request.time;
+
+      allow update: if isPrimaryCreator()
+        && isValidId(userId)
+        && isValidAdminGrant(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['note']);
+
+      allow delete: if isPrimaryCreator() && isValidId(userId);
+    }
+  }
+}
