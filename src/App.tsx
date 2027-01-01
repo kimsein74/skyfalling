@@ -10,6 +10,7 @@ import {
   TitleOverlay,
 } from './components/Overlays';
 import { RankingModal } from './components/RankingModal';
+import { TutorialModal } from './components/TutorialModal';
 import {
   AuthUser,
   fetchUserBestScores,
@@ -50,6 +51,8 @@ const INITIAL_HUD: GameHudSnapshot = {
   bgmMuted: false,
   lifePulseKey: 0,
   lastLifeDelta: 0,
+  godMode: false,
+  sandboxUsed: false,
 };
 
 export default function App() {
@@ -79,6 +82,7 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authSavePendingRun, setAuthSavePendingRun] = useState(false);
   const [rankingModalOpen, setRankingModalOpen] = useState(false);
+  const [tutorialModalOpen, setTutorialModalOpen] = useState(false);
   const [savedToRanking, setSavedToRanking] = useState(false);
   const lastSavedRunKeyRef = useRef<string | null>(null);
   const [liveConfig, setLiveConfig] = useState<GameLiveConfig>(DEFAULT_LIVE_CONFIG);
@@ -155,12 +159,36 @@ export default function App() {
       });
     };
 
+    const handleSecurityKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      const ctrlOrMeta = e.ctrlKey || e.metaKey;
+      const isF12 = e.key === 'F12' || e.keyCode === 123;
+      const isDevShortcut =
+        ctrlOrMeta &&
+        (e.shiftKey || e.altKey) &&
+        (k === 'i' || k === 'j' || k === 'c');
+      const isViewSource = ctrlOrMeta && !e.shiftKey && !e.altKey && k === 'u';
+      if (isF12 || isDevShortcut || isViewSource) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      if (isTypingTarget(e.target)) return;
+      e.preventDefault();
+    };
+
+    window.addEventListener('keydown', handleSecurityKeyDown, true);
+    window.addEventListener('contextmenu', handleContextMenu);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('keydown', handleSecurityKeyDown, true);
+      window.removeEventListener('contextmenu', handleContextMenu);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
@@ -270,7 +298,14 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = subscribeLiveGameConfig((cfg) => {
       setLiveConfig(cfg);
-      engineRef.current?.setEventMultipliers(cfg.scoreMultiplier, cfg.speedMultiplier);
+      engineRef.current?.setEventMultipliers(
+        cfg.scoreMultiplier,
+        cfg.speedMultiplier,
+        cfg.meteorRateMultiplier,
+        cfg.heartRateMultiplier,
+        cfg.superRateMultiplier,
+        cfg.rockWidthMultiplier
+      );
     });
     return unsubscribe;
   }, []);
@@ -298,6 +333,7 @@ export default function App() {
     }
     if (!currentUser) return;
     if (hud.state !== 'CLEAR' && hud.state !== 'GAME_OVER') return;
+    if (hud.sandboxUsed) return;
 
     const runKey = `${hud.state}_${hud.difficulty}_${hud.score}_${Math.round(hud.elapsedSeconds * 10)}`;
     if (lastSavedRunKeyRef.current === runKey) return;
@@ -334,6 +370,7 @@ export default function App() {
     hud.altitude,
     hud.elapsedSeconds,
     hud.meteorsSmashed,
+    hud.sandboxUsed,
     currentUser,
   ]);
 
@@ -352,6 +389,12 @@ export default function App() {
     sound.unlock();
     sound.playClick();
     setRankingModalOpen(true);
+  };
+
+  const handleOpenTutorial = () => {
+    sound.unlock();
+    sound.playClick();
+    setTutorialModalOpen(true);
   };
 
   const handleLogout = () => {
@@ -386,7 +429,7 @@ export default function App() {
       setAuthModalOpen(false);
       void fetchUserBestScores(user.uid).then(setCloudBestScores);
     }
-    if (authSavePendingRun && (hud.state === 'CLEAR' || hud.state === 'GAME_OVER')) {
+    if (authSavePendingRun && (hud.state === 'CLEAR' || hud.state === 'GAME_OVER') && !hud.sandboxUsed) {
       const runKey = `${hud.state}_${hud.difficulty}_${hud.score}_${Math.round(hud.elapsedSeconds * 10)}`;
       if (lastSavedRunKeyRef.current !== runKey) {
         lastSavedRunKeyRef.current = runKey;
@@ -456,6 +499,7 @@ export default function App() {
           onOpenAuth={() => handleOpenAuth(false)}
           onLogout={handleLogout}
           onOpenRanking={handleOpenRanking}
+          onOpenTutorial={handleOpenTutorial}
         />
       )}
 
@@ -508,10 +552,22 @@ export default function App() {
         />
       )}
 
+      {tutorialModalOpen && (
+        <TutorialModal
+          onClose={() => setTutorialModalOpen(false)}
+          onStartGame={
+            liveConfig.maintenanceMode && !creatorUnlocked
+              ? undefined
+              : () => engineRef.current?.startNewGame()
+          }
+        />
+      )}
+
       {rankingModalOpen && (
         <RankingModal
           initialDifficulty={hud.difficulty}
           currentUser={currentUser}
+          seasonLabel={liveConfig.seasonLabel}
           onClose={() => setRankingModalOpen(false)}
           onOpenAuth={() => handleOpenAuth(hud.state === 'CLEAR' || hud.state === 'GAME_OVER')}
         />
@@ -522,8 +578,21 @@ export default function App() {
           currentUser={currentUser}
           liveConfig={liveConfig}
           unlocked={creatorUnlocked}
+          sandbox={{
+            gameState: hud.state,
+            godMode: hud.godMode,
+            onToggleGodMode: (enabled) => engineRef.current?.setCreatorGodMode(enabled),
+            onTriggerSuper: () => engineRef.current?.triggerCreatorSuper(),
+            onRefillLives: () => engineRef.current?.refillCreatorLives(),
+            onJumpToRock: () => engineRef.current?.jumpToLandingZone(),
+            onSpawnItem: (kind) => engineRef.current?.spawnCreatorObject(kind),
+            onQuickStartDifficulty: (diff) => engineRef.current?.startNewGame(diff),
+          }}
           onUnlock={() => setCreatorUnlocked(true)}
-          onLock={() => setCreatorUnlocked(false)}
+          onLock={() => {
+            setCreatorUnlocked(false);
+            engineRef.current?.setCreatorGodMode(false);
+          }}
           onRequestLogin={() => {
             setCreatorModalOpen(false);
             handleOpenAuth(false);

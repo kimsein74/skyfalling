@@ -116,6 +116,16 @@
           "type": "boolean",
           "description": "Whether the announcement banner is currently visible."
         },
+        "announcementTone": {
+          "type": "string",
+          "description": "Visual tone of the announcement banner.",
+          "enum": ["amber", "sky", "rose", "emerald"]
+        },
+        "seasonLabel": {
+          "type": "string",
+          "description": "Optional short season/event label shown on title and ranking modal.",
+          "maxLength": 20
+        },
         "maintenanceMode": {
           "type": "boolean",
           "description": "Whether the game is temporarily locked in maintenance mode for non-admin players."
@@ -133,6 +143,22 @@
           "type": "number",
           "description": "Live event fall speed multiplier (0.7..1.4)."
         },
+        "meteorRateMultiplier": {
+          "type": "number",
+          "description": "Live event meteor spawn rate multiplier (0.5..1.8)."
+        },
+        "heartRateMultiplier": {
+          "type": "number",
+          "description": "Live event heart spawn rate multiplier (0.5..2.5)."
+        },
+        "superRateMultiplier": {
+          "type": "number",
+          "description": "Live event Super Koala S spawn rate multiplier (0.5..2.5)."
+        },
+        "rockWidthMultiplier": {
+          "type": "number",
+          "description": "Live event landing rock width multiplier (0.7..1.5)."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -148,10 +174,16 @@
       "required": [
         "announcement",
         "announcementEnabled",
+        "announcementTone",
+        "seasonLabel",
         "maintenanceMode",
         "maintenanceMessage",
         "scoreMultiplier",
         "speedMultiplier",
+        "meteorRateMultiplier",
+        "heartRateMultiplier",
+        "superRateMultiplier",
+        "rockWidthMultiplier",
         "updatedAt",
         "updatedBy"
       ]
@@ -212,6 +244,83 @@
         }
       },
       "required": ["uid", "note", "createdAt"]
+    },
+    "AllowedAdminEmail": {
+      "title": "AllowedAdminEmail",
+      "description": "Verified email address permitted to access Creator Mode, managed solely by the primary creator.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercased Google email address allowed to access Creator Mode.",
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "note": {
+          "type": "string",
+          "description": "Short memo describing this creator email.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this email was added."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Primary creator Firebase Auth UID.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        }
+      },
+      "required": ["email", "note", "createdAt", "createdBy"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable Creator Mode audit trail recording live operation changes and moderation actions.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "Operation action code.",
+          "enum": [
+            "config_update",
+            "ranking_delete",
+            "ranking_reset",
+            "email_add",
+            "email_update",
+            "email_delete",
+            "secret_rotate"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short human-readable Korean summary of the operation.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator/admin who performed the action.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Authenticated email of the creator/admin (admin-only read).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp of the action."
+        }
+      },
+      "required": ["action", "summary", "actorUid", "actorEmail", "createdAt"]
     }
   },
   "firestore": {
@@ -234,6 +343,14 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminGrant" },
       "description": "Optional delegated operator grants managed only by the primary creator."
+    },
+    "/allowed_admins/{emailId}": {
+      "schema": { "$ref": "#/entities/AllowedAdminEmail" },
+      "description": "Additional verified email addresses authorized for Creator Mode, keyed by lowercased email."
+    },
+    "/admin_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Immutable admin-only Creator Mode audit log entries."
     }
   }
 }

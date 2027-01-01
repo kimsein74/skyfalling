@@ -21,9 +21,16 @@ service cloud.firestore {
         && request.auth.token.email == 's2026058@jb-namsung.ms.kr';
     }
 
+    function isAllowedCreatorEmail() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/allowed_admins/$(request.auth.token.email.lower()));
+    }
+
     function isAdmin() {
       return isPrimaryCreator()
-        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)))
+        || isAllowedCreatorEmail();
     }
 
     function isOwner(userId) {
@@ -32,6 +39,13 @@ service cloud.firestore {
 
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string
+        && id.size() >= 3
+        && id.size() <= 254
+        && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
     }
 
     function incoming() {
@@ -118,26 +132,42 @@ service cloud.firestore {
       return data.keys().hasAll([
           'announcement',
           'announcementEnabled',
+          'announcementTone',
+          'seasonLabel',
           'maintenanceMode',
           'maintenanceMessage',
           'scoreMultiplier',
           'speedMultiplier',
+          'meteorRateMultiplier',
+          'heartRateMultiplier',
+          'superRateMultiplier',
+          'rockWidthMultiplier',
           'updatedAt',
           'updatedBy'
         ])
         && data.keys().hasOnly([
           'announcement',
           'announcementEnabled',
+          'announcementTone',
+          'seasonLabel',
           'maintenanceMode',
           'maintenanceMessage',
           'scoreMultiplier',
           'speedMultiplier',
+          'meteorRateMultiplier',
+          'heartRateMultiplier',
+          'superRateMultiplier',
+          'rockWidthMultiplier',
           'updatedAt',
           'updatedBy'
         ])
         && data.announcement is string
         && data.announcement.size() <= 120
         && data.announcementEnabled is bool
+        && data.announcementTone is string
+        && data.announcementTone in ['amber', 'sky', 'rose', 'emerald']
+        && data.seasonLabel is string
+        && data.seasonLabel.size() <= 20
         && data.maintenanceMode is bool
         && data.maintenanceMessage is string
         && data.maintenanceMessage.size() <= 140
@@ -147,6 +177,18 @@ service cloud.firestore {
         && data.speedMultiplier is number
         && data.speedMultiplier >= 0.7
         && data.speedMultiplier <= 1.4
+        && data.meteorRateMultiplier is number
+        && data.meteorRateMultiplier >= 0.5
+        && data.meteorRateMultiplier <= 1.8
+        && data.heartRateMultiplier is number
+        && data.heartRateMultiplier >= 0.5
+        && data.heartRateMultiplier <= 2.5
+        && data.superRateMultiplier is number
+        && data.superRateMultiplier >= 0.5
+        && data.superRateMultiplier <= 2.5
+        && data.rockWidthMultiplier is number
+        && data.rockWidthMultiplier >= 0.7
+        && data.rockWidthMultiplier <= 1.5
         && data.updatedAt is timestamp
         && data.updatedBy is string
         && isValidId(data.updatedBy)
@@ -177,6 +219,46 @@ service cloud.firestore {
         && isValidId(data.uid)
         && data.note is string
         && data.note.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAllowedAdmin(data, emailId) {
+      return data.keys().hasAll(['email', 'note', 'createdAt', 'createdBy'])
+        && data.keys().hasOnly(['email', 'note', 'createdAt', 'createdBy'])
+        && data.email is string
+        && isValidEmailId(data.email)
+        && data.email == emailId
+        && data.note is string
+        && data.note.size() <= 40
+        && data.createdAt is timestamp
+        && data.createdBy is string
+        && isValidId(data.createdBy)
+        && data.createdBy == request.auth.uid;
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['action', 'summary', 'actorUid', 'actorEmail', 'createdAt'])
+        && data.keys().hasOnly(['action', 'summary', 'actorUid', 'actorEmail', 'createdAt'])
+        && data.action is string
+        && data.action in [
+          'config_update',
+          'ranking_delete',
+          'ranking_reset',
+          'email_add',
+          'email_update',
+          'email_delete',
+          'secret_rotate'
+        ]
+        && data.summary is string
+        && data.summary.size() >= 1
+        && data.summary.size() <= 100
+        && data.actorUid is string
+        && isValidId(data.actorUid)
+        && data.actorUid == request.auth.uid
+        && data.actorEmail is string
+        && data.actorEmail.size() >= 3
+        && data.actorEmail.size() <= 254
+        && data.actorEmail == request.auth.token.email
         && data.createdAt is timestamp;
     }
 
@@ -264,10 +346,16 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'announcement',
           'announcementEnabled',
+          'announcementTone',
+          'seasonLabel',
           'maintenanceMode',
           'maintenanceMessage',
           'scoreMultiplier',
           'speedMultiplier',
+          'meteorRateMultiplier',
+          'heartRateMultiplier',
+          'superRateMultiplier',
+          'rockWidthMultiplier',
           'updatedAt',
           'updatedBy'
         ])
@@ -320,6 +408,41 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['note']);
 
       allow delete: if isPrimaryCreator() && isValidId(userId);
+    }
+
+    // --- Collection 6: Editable Creator Access Emails (Primary Creator Only Manage) ---
+    match /allowed_admins/{emailId} {
+      allow get: if isValidEmailId(emailId) && isAdmin();
+      allow list: if isPrimaryCreator() && existing().createdBy == request.auth.uid;
+
+      allow create: if isPrimaryCreator()
+        && isValidEmailId(emailId)
+        && isValidAllowedAdmin(incoming(), emailId)
+        && incoming().createdAt == request.time;
+
+      allow update: if isPrimaryCreator()
+        && isValidEmailId(emailId)
+        && isValidAllowedAdmin(incoming(), emailId)
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['note']);
+
+      allow delete: if isPrimaryCreator() && isValidEmailId(emailId);
+    }
+
+    // --- Collection 7: Immutable Creator Audit Log (Admin-Only Read & Create) ---
+    match /admin_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin() && existing().createdAt is timestamp;
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAdminLog(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

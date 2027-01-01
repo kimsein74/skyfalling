@@ -50,15 +50,6 @@ body,
   }
 }
 
-@keyframes float-logo {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 @keyframes heart-pop {
   0% {
     transform: scale(1);
@@ -78,10 +69,6 @@ body,
   50% {
     box-shadow: 0 4px 0 #7f1d1d, 0 0 28px rgba(250, 204, 21, 0.9);
   }
-}
-
-.animate-float-logo {
-  animation: float-logo 3s ease-in-out infinite;
 }
 
 .animate-heart-pop {

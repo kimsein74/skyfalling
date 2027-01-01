@@ -1,6 +1,7 @@
-import { Lock, LogIn, LogOut, Megaphone, Music, Play, RotateCcw, Trophy, User } from 'lucide-react';
+import { HelpCircle, Lock, LogIn, LogOut, Megaphone, Music, Play, RotateCcw, Trophy, User } from 'lucide-react';
 import { AuthUser } from '../game/accountStore';
 import { GameLiveConfig } from '../game/adminStore';
+import { KoalaLogo } from './KoalaLogo';
 import {
   DIFFICULTIES,
   DIFFICULTY_LIST,
@@ -130,6 +131,7 @@ interface TitleOverlayProps {
   onOpenAuth: () => void;
   onLogout: () => void;
   onOpenRanking: () => void;
+  onOpenTutorial: () => void;
 }
 
 export function TitleOverlay({
@@ -145,6 +147,7 @@ export function TitleOverlay({
   onOpenAuth,
   onLogout,
   onOpenRanking,
+  onOpenTutorial,
 }: TitleOverlayProps) {
   const activeDiff = DIFFICULTIES[difficulty];
   const isMaintenanceBlocked = liveConfig.maintenanceMode && !creatorUnlocked;
@@ -152,7 +155,27 @@ export function TitleOverlay({
     liveConfig.announcementEnabled && liveConfig.announcement.trim().length > 0;
   const hasEventBoost =
     Math.abs(liveConfig.scoreMultiplier - 1) > 0.01 ||
-    Math.abs(liveConfig.speedMultiplier - 1) > 0.01;
+    Math.abs(liveConfig.speedMultiplier - 1) > 0.01 ||
+    Math.abs(liveConfig.meteorRateMultiplier - 1) > 0.01 ||
+    Math.abs(liveConfig.heartRateMultiplier - 1) > 0.01 ||
+    Math.abs(liveConfig.superRateMultiplier - 1) > 0.01 ||
+    Math.abs(liveConfig.rockWidthMultiplier - 1) > 0.01;
+  const bannerToneClass =
+    liveConfig.announcementTone === 'rose'
+      ? 'border-rose-400/70 bg-rose-950/82 text-rose-100'
+      : liveConfig.announcementTone === 'emerald'
+      ? 'border-emerald-400/70 bg-emerald-950/82 text-emerald-100'
+      : liveConfig.announcementTone === 'sky'
+      ? 'border-sky-400/70 bg-sky-950/82 text-sky-100'
+      : 'border-amber-300/60 bg-slate-950/78 text-amber-200';
+  const bannerIconClass =
+    liveConfig.announcementTone === 'rose'
+      ? 'text-rose-300'
+      : liveConfig.announcementTone === 'emerald'
+      ? 'text-emerald-300'
+      : liveConfig.announcementTone === 'sky'
+      ? 'text-sky-300'
+      : 'text-amber-300';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col items-center justify-between px-4 py-6 sm:py-9">
@@ -178,6 +201,14 @@ export function TitleOverlay({
           {bgmMuted && (
             <span className="absolute h-0.5 w-6 -rotate-45 rounded-full bg-rose-400" />
           )}
+        </button>
+        <button
+          type="button"
+          onClick={onOpenTutorial}
+          className="font-display inline-flex items-center gap-1.5 rounded-xl border-2 border-sky-200/45 border-b-4 border-b-slate-950 bg-slate-900/80 px-3 py-1.5 text-xs text-sky-200 shadow-md backdrop-blur-sm transition hover:bg-slate-800/90 active:translate-y-0.5 active:border-b-2 sm:text-sm"
+        >
+          <HelpCircle className="h-4 w-4" />
+          <span>튜토리얼</span>
         </button>
         <button
           type="button"
@@ -220,23 +251,35 @@ export function TitleOverlay({
         )}
       </div>
 
-      {/* Top Floating Open-Air Commercial Arcade Logo */}
-      <div className="animate-float-logo -mt-2 flex flex-col items-center text-center sm:mt-0">
+      {/* Static Open-Air Commercial Arcade Logo */}
+      <div className="-mt-2 flex flex-col items-center text-center sm:mt-0">
         {showAnnouncement && (
-          <div className="mb-2.5 flex max-w-md items-center gap-1.5 rounded-full border border-amber-300/60 bg-slate-950/78 px-4 py-1 text-xs font-bold text-amber-200 shadow-lg backdrop-blur-sm">
-            <Megaphone className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+          <div
+            className={`mb-2.5 flex max-w-md items-center gap-1.5 rounded-full border px-4 py-1 text-xs font-bold shadow-lg backdrop-blur-sm ${bannerToneClass}`}
+          >
+            <Megaphone className={`h-3.5 w-3.5 shrink-0 ${bannerIconClass}`} />
             <span className="truncate">{liveConfig.announcement}</span>
           </div>
         )}
-        <h1 className="arcade-logo-text text-5xl tracking-wider sm:text-7xl md:text-[5.25rem] leading-none">
-          SKY FALLING
-        </h1>
+        <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-3.5">
+          <KoalaLogo className="h-16 w-16 drop-shadow-[0_6px_12px_rgba(2,6,23,0.48)] sm:h-20 sm:w-20" />
+          <h1 className="arcade-logo-text text-5xl tracking-wider sm:text-7xl md:text-[5.25rem] leading-none">
+            SKY FALLING
+          </h1>
+        </div>
         <p className="font-logo arcade-stroke mt-2 text-sm tracking-widest text-sky-100 sm:text-base">
           {TOTAL_ALTITUDE_METERS.toLocaleString()}m 고공 낙하 · 착지 챌린지
         </p>
-        {hasEventBoost && (
+        {(liveConfig.seasonLabel || hasEventBoost) && (
           <p className="mt-1 text-[11px] font-bold text-amber-300 arcade-stroke">
-            이벤트 적용 중 · 점수 {liveConfig.scoreMultiplier.toFixed(1)}x · 속도 {liveConfig.speedMultiplier.toFixed(2)}x
+            {[
+              liveConfig.seasonLabel,
+              hasEventBoost
+                ? `점수 ${liveConfig.scoreMultiplier.toFixed(1)}x · 속도 ${liveConfig.speedMultiplier.toFixed(2)}x`
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         )}
       </div>
@@ -475,7 +518,11 @@ export function ClearOverlay({
           </button>
         </div>
         <div className="mt-2.5 text-xs font-semibold">
-          {currentUser ? (
+          {hud.sandboxUsed ? (
+            <span className="text-teal-300">
+              테스트 모드 기록은 랭킹에 저장되지 않습니다.
+            </span>
+          ) : currentUser ? (
             <span className="text-emerald-300">
               {savedToRanking
                 ? `${currentUser.nickname}님의 기록이 랭킹표에 저장되었습니다.`
@@ -572,7 +619,11 @@ export function GameOverOverlay({
               <span>랭킹</span>
             </button>
           </div>
-          {currentUser ? (
+          {hud.sandboxUsed ? (
+            <p className="text-[11px] font-semibold text-teal-300">
+              테스트 모드 기록은 랭킹에 저장되지 않습니다.
+            </p>
+          ) : currentUser ? (
             savedToRanking && (
               <p className="text-[11px] font-semibold text-emerald-300">
                 {currentUser.nickname}님의 기록이 랭킹표에 저장되었습니다.

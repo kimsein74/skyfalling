@@ -223,6 +223,8 @@ export interface GameHudSnapshot {
   bgmMuted: boolean;
   lifePulseKey: number;
   lastLifeDelta: number;
+  godMode: boolean;
+  sandboxUsed: boolean;
 }
 
 export interface InputState {

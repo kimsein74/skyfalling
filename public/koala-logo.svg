@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="SKY FALLING 코알라 로고">
+  <defs>
+    <radialGradient id="koalaHeadGrad" cx="44%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#b4bec9" />
+      <stop offset="55%" stop-color="#96a1ae" />
+      <stop offset="100%" stop-color="#768190" />
+    </radialGradient>
+    <linearGradient id="koalaEarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9da8b5" />
+      <stop offset="100%" stop-color="#7a8594" />
+    </linearGradient>
+    <radialGradient id="noseShine" cx="38%" cy="34%" r="58%">
+      <stop offset="0%" stop-color="#535c6b" />
+      <stop offset="100%" stop-color="#22262e" />
+    </radialGradient>
+  </defs>
+
+  <!-- Left fluffy round ear -->
+  <g transform="translate(27 45) rotate(-18)">
+    <circle cx="0" cy="0" r="24" fill="url(#koalaEarGrad)" stroke="#2c3440" stroke-width="5.2" />
+    <circle cx="3" cy="1" r="16.5" fill="#e9edf2" />
+    <circle cx="5" cy="2" r="10.5" fill="#f2c6c2" />
+  </g>
+
+  <!-- Right fluffy round ear -->
+  <g transform="translate(101 45) rotate(18)">
+    <circle cx="0" cy="0" r="24" fill="url(#koalaEarGrad)" stroke="#2c3440" stroke-width="5.2" />
+    <circle cx="-3" cy="1" r="16.5" fill="#e9edf2" />
+    <circle cx="-5" cy="2" r="10.5" fill="#f2c6c2" />
+  </g>
+
+  <!-- Main round koala head -->
+  <ellipse cx="64" cy="70" rx="43" ry="39" fill="url(#koalaHeadGrad)" stroke="#2c3440" stroke-width="5.4" />
+
+  <!-- Cute soft fur tuft on top of head -->
+  <path d="M51 35 Q64 21 77 35 Q70 33 64 29 Q58 33 51 35 Z" fill="#b4bec9" stroke="#2c3440" stroke-width="4" stroke-linejoin="round" />
+
+  <!-- Cheek soft light fur shading -->
+  <ellipse cx="40" cy="76" rx="10" ry="6.5" fill="#f48f98" opacity="0.48" />
+  <ellipse cx="88" cy="76" rx="10" ry="6.5" fill="#f48f98" opacity="0.48" />
+
+  <!-- Bright determined cute eyes -->
+  <circle cx="44" cy="64" r="7.4" fill="#1e242e" />
+  <circle cx="46.4" cy="61.5" r="2.9" fill="#ffffff" />
+  <circle cx="42.2" cy="66.2" r="1.2" fill="#ffffff" opacity="0.7" />
+
+  <circle cx="84" cy="64" r="7.4" fill="#1e242e" />
+  <circle cx="86.4" cy="61.5" r="2.9" fill="#ffffff" />
+  <circle cx="82.2" cy="66.2" r="1.2" fill="#ffffff" opacity="0.7" />
+
+  <!-- Expressive gentle eyebrows -->
+  <path d="M35 52 Q43 49 50 53" fill="none" stroke="#2c3440" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M93 52 Q85 49 78 53" fill="none" stroke="#2c3440" stroke-width="4.2" stroke-linecap="round" />
+
+  <!-- Iconic big oval koala nose -->
+  <ellipse cx="64" cy="76" rx="12.6" ry="16.2" fill="url(#noseShine)" stroke="#1b1f26" stroke-width="3.6" />
+  <ellipse cx="59.8" cy="69.5" rx="3.8" ry="5.2" transform="rotate(-18 59.8 69.5)" fill="#ffffff" opacity="0.34" />
+
+  <!-- Tiny happy smile under nose -->
+  <path d="M56 95 Q64 101 72 95" fill="none" stroke="#2c3440" stroke-width="3.6" stroke-linecap="round" />
+</svg>

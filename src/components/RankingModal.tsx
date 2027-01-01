@@ -7,6 +7,7 @@ import { DIFFICULTY_LIST, DifficultyId } from '../game/types';
 interface RankingModalProps {
   initialDifficulty: DifficultyId;
   currentUser: AuthUser | null;
+  seasonLabel?: string;
   onClose: () => void;
   onOpenAuth: () => void;
 }
@@ -20,6 +21,7 @@ function formatTime(sec: number): string {
 export function RankingModal({
   initialDifficulty,
   currentUser,
+  seasonLabel,
   onClose,
   onOpenAuth,
 }: RankingModalProps) {
@@ -70,9 +72,14 @@ export function RankingModal({
           <X className="h-5 w-5" />
         </button>
 
-        <div className="flex items-center gap-2 text-amber-300">
+        <div className="flex flex-wrap items-center gap-2 text-amber-300">
           <Trophy className="h-6 w-6" />
           <h2 className="font-logo text-2xl tracking-wider arcade-stroke">RANKING</h2>
+          {seasonLabel && (
+            <span className="rounded-md border border-amber-300/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+              {seasonLabel}
+            </span>
+          )}
         </div>
         <p className="mt-0.5 text-xs font-semibold text-slate-300">
           난이도별 실시간 공유 랭킹표 · 1인 최고 기록 기준

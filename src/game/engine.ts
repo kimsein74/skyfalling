@@ -84,6 +84,12 @@ export class KoalaGameEngine {
   private lastLifeDelta: number = 0;
   private eventScoreMultiplier: number = 1.0;
   private eventSpeedMultiplier: number = 1.0;
+  private eventMeteorRate: number = 1.0;
+  private eventHeartRate: number = 1.0;
+  private eventSuperRate: number = 1.0;
+  private eventRockWidthMultiplier: number = 1.0;
+  private godMode: boolean = false;
+  private sandboxUsedInRun: boolean = false;
 
   private hitstopTimer: number = 0;
   private shakeTimer: number = 0;
@@ -178,10 +184,12 @@ export class KoalaGameEngine {
   }
 
   private getRockWidth(): number {
-    return Math.max(
+    const base = Math.max(
       this.diffConfig.rockMinWidth,
       Math.min(this.diffConfig.rockMaxWidth, this.corridorWidth * this.diffConfig.rockWidthRatio)
     );
+    const scaled = base * this.eventRockWidthMultiplier;
+    return Math.max(58, Math.min(this.corridorWidth * 0.72, scaled));
   }
 
   private createInitialRock(): LandingRock {
@@ -278,9 +286,82 @@ export class KoalaGameEngine {
     sound.music.stop();
   }
 
-  public setEventMultipliers(scoreMult: number, speedMult: number): void {
+  public setEventMultipliers(
+    scoreMult: number,
+    speedMult: number,
+    meteorRate: number = 1.0,
+    heartRate: number = 1.0,
+    superRate: number = 1.0,
+    rockWidthMult: number = 1.0
+  ): void {
     this.eventScoreMultiplier = Math.max(0.5, Math.min(3.0, Number(scoreMult) || 1.0));
     this.eventSpeedMultiplier = Math.max(0.7, Math.min(1.4, Number(speedMult) || 1.0));
+    this.eventMeteorRate = Math.max(0.5, Math.min(1.8, Number(meteorRate) || 1.0));
+    this.eventHeartRate = Math.max(0.5, Math.min(2.5, Number(heartRate) || 1.0));
+    this.eventSuperRate = Math.max(0.5, Math.min(2.5, Number(superRate) || 1.0));
+    this.eventRockWidthMultiplier = Math.max(0.7, Math.min(1.5, Number(rockWidthMult) || 1.0));
+    if (this.rock) {
+      this.rock.width = this.getRockWidth();
+      this.rock.height = Math.max(88, Math.min(116, this.rock.width * 0.65 + 24));
+      this.rock.moveRange = Math.max(0, (this.corridorWidth - this.rock.width) * this.diffConfig.rockMoveRangeRatio);
+    }
+  }
+
+  public setCreatorGodMode(enabled: boolean): void {
+    this.godMode = enabled;
+    if (enabled && this.state === 'PLAYING') {
+      this.sandboxUsedInRun = true;
+    }
+    this.emitHud(true);
+  }
+
+  public triggerCreatorSuper(): void {
+    if (this.state !== 'PLAYING' && this.state !== 'PAUSED') return;
+    this.sandboxUsedInRun = true;
+    this.koala.superTimer = SUPER_DURATION_SECONDS;
+    this.superSmashCombo = 0;
+    this.lastSuperTickSecond = 0;
+    this.koala.hurtTimer = 0;
+    sound.playSuperPickup();
+    this.addFloatingText(this.koala.x, this.koala.y - 44, '테스트: 슈퍼 코알라!', '#fef08a', '#991b1b', 1.2);
+    this.emitHud(true);
+  }
+
+  public refillCreatorLives(): void {
+    if (this.state !== 'PLAYING' && this.state !== 'PAUSED') return;
+    this.sandboxUsedInRun = true;
+    this.lives = MAX_LIVES;
+    this.lastLifeDelta = 1;
+    this.lifePulseKey++;
+    sound.playHeartPickup(false, 0);
+    this.addFloatingText(this.koala.x, this.koala.y - 42, '테스트: 목숨 3/3', '#ffe4e6', '#be123c', 1.15);
+    this.emitHud(true);
+  }
+
+  public jumpToLandingZone(): void {
+    if (this.state !== 'PLAYING' && this.state !== 'PAUSED') return;
+    this.sandboxUsedInRun = true;
+    this.altitude = APPROACH_ALTITUDE_METERS * 1.12;
+    this.approachCuePlayed = false;
+    this.objects = [];
+    this.spawnTimer = 1.2;
+    this.addFloatingText(this.koala.x, this.koala.y - 42, '착지 구간으로 점프!', '#bae6fd', '#0369a1', 1.15);
+    this.emitHud(true);
+  }
+
+  public spawnCreatorObject(kind: FallingObject['kind']): void {
+    if (this.state !== 'PLAYING' && this.state !== 'PAUSED') return;
+    this.sandboxUsedInRun = true;
+    this.spawnObject(kind, false);
+    const created = this.objects[this.objects.length - 1];
+    if (created) {
+      created.x = Math.max(
+        this.corridorLeft + 52,
+        Math.min(this.corridorRight - 52, this.koala.x + (Math.random() - 0.5) * 80)
+      );
+      created.y = Math.min(this.height - 60, this.koala.y + 240);
+    }
+    this.emitHud(true);
   }
 
   private getPan(x: number): number {
@@ -347,8 +428,9 @@ export class KoalaGameEngine {
     this.particles = [];
     this.floatingTexts = [];
     this.spawnTimer = 0.6;
-    this.heartCooldown = 6.5;
-    this.superCooldown = 8.5;
+    this.heartCooldown = 6.5 / this.eventHeartRate;
+    this.superCooldown = 8.5 / this.eventSuperRate;
+    this.sandboxUsedInRun = this.godMode;
 
     this.koala = this.createInitialKoala();
     this.koala.x = this.width / 2;
@@ -670,30 +752,43 @@ export class KoalaGameEngine {
     this.spawnTimer = Math.max(0.2, nextInterval);
 
     // Spawn floating Super S item (슈퍼 코알라!) periodically
-    if (this.superCooldown <= 0 && this.koala.superTimer <= 0 && Math.random() < 0.36) {
-      this.superCooldown = 11.5 + Math.random() * 4.5;
+    if (
+      this.superCooldown <= 0 &&
+      this.koala.superTimer <= 0 &&
+      Math.random() < Math.min(0.85, 0.36 * this.eventSuperRate)
+    ) {
+      this.superCooldown = (11.5 + Math.random() * 4.5) / this.eventSuperRate;
       this.spawnObject('superS');
       return;
     }
 
     // Rare heart spawn (slightly more generous when low on lives)
     const needsHeartBoost = this.lives <= 2 ? 0.78 : 1.15;
+    const baseHeartChance = this.lives < MAX_LIVES ? 0.38 : 0.1;
     const shouldSpawnHeart =
       this.heartCooldown <= 0 &&
-      (this.lives < MAX_LIVES ? Math.random() < 0.38 : Math.random() < 0.1);
+      Math.random() < Math.min(0.85, baseHeartChance * this.eventHeartRate);
 
     if (shouldSpawnHeart) {
-      this.heartCooldown = (9.0 + Math.random() * 4.0) * needsHeartBoost;
+      this.heartCooldown = ((9.0 + Math.random() * 4.0) * needsHeartBoost) / this.eventHeartRate;
       this.spawnObject('heart');
       return;
     }
 
-    const kind = Math.random() < cfg.meteorChance ? 'meteor' : 'banana';
+    const effectiveMeteorChance = Math.max(
+      0.28,
+      Math.min(0.92, cfg.meteorChance * this.eventMeteorRate)
+    );
+    const kind = Math.random() < effectiveMeteorChance ? 'meteor' : 'banana';
     this.spawnObject(kind);
 
     // Occasional companion hazard spaced cleanly across the lane
-    if (cfg.extraCompanionChance > 0 && Math.random() < cfg.extraCompanionChance) {
-      const otherKind = Math.random() < 0.68 ? 'meteor' : 'banana';
+    const effectiveCompanionChance = Math.min(
+      0.75,
+      cfg.extraCompanionChance * Math.sqrt(this.eventMeteorRate)
+    );
+    if (effectiveCompanionChance > 0 && Math.random() < effectiveCompanionChance) {
+      const otherKind = Math.random() < Math.min(0.9, 0.68 * this.eventMeteorRate) ? 'meteor' : 'banana';
       this.spawnObject(otherKind, true);
     }
   }
@@ -1051,6 +1146,28 @@ export class KoalaGameEngine {
   }
 
   private handleMeteorHit(obj: FallingObject): void {
+    if (this.godMode) {
+      sound.playMeteorSmash(1, this.getPan(obj.x));
+      this.shakeTimer = 0.12;
+      this.shakeStrength = 4;
+      this.particles.push({
+        x: obj.x,
+        y: obj.y,
+        vx: 0,
+        vy: 0,
+        size: 32,
+        color: '#34d399',
+        alpha: 0.9,
+        life: 0.28,
+        maxLife: 0.28,
+        gravity: 0,
+        rotation: 0,
+        rotationSpeed: 0,
+        shape: 'ring',
+      });
+      this.addFloatingText(this.koala.x, this.koala.y - 38, '무적 방어!', '#a7f3d0', '#065f46', 1.1);
+      return;
+    }
     this.lives = Math.max(0, this.lives - 1);
     this.meteorHits++;
     this.lastLifeDelta = -1;
@@ -1119,6 +1236,11 @@ export class KoalaGameEngine {
   }
 
   private handleBananaSlip(obj: FallingObject): void {
+    if (this.godMode) {
+      sound.playClick();
+      this.addFloatingText(this.koala.x, this.koala.y - 38, '무적 방어!', '#a7f3d0', '#065f46', 1.05);
+      return;
+    }
     this.bananaSlips++;
     const dir = obj.x <= this.koala.x ? 1 : -1;
     // Slipping on a banana clears invulnerability so hitting a meteor while sliding still deducts a life
@@ -1556,6 +1678,8 @@ export class KoalaGameEngine {
       bgmMuted: sound.isBgmMuted(),
       lifePulseKey: this.lifePulseKey,
       lastLifeDelta: this.lastLifeDelta,
+      godMode: this.godMode,
+      sandboxUsed: this.sandboxUsedInRun,
     });
   }
 }
